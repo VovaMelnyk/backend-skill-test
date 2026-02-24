@@ -33,7 +33,7 @@
 
 **Steps:**
 
-1. Analyze current schema — show relevant tables, columns, indexes, constraints
+1. Analyze current schema — review `prisma/schema.prisma` and `prisma/migrations/` history; show relevant tables, columns, indexes, constraints
 2. Describe proposed change with rationale
 3. Impact analysis:
    - Which tables are affected?
@@ -41,7 +41,7 @@
    - Which queries might be affected?
    - Estimated data volume impact
 4. Reversibility plan:
-   - Can DOWN migration restore exact previous state?
+   - Can a reversal migration restore exact previous state? (Prisma has no auto-generated DOWN)
    - Is data loss possible? If yes — what data and is it acceptable?
 5. Zero-downtime check:
    - Can migration run while app is serving traffic?
@@ -71,29 +71,36 @@
 
 **Steps:**
 
-1. Write migration file with UP:
-   - Use `postgresql` skill for correct syntax, types, indexes
-   - Add concurrent index creation for large tables (`CREATE INDEX CONCURRENTLY`)
-   - Include `EXPLAIN ANALYZE` comments for complex changes
+1. Modify `prisma/schema.prisma` (declarative approach):
+   - Use `postgresql` skill for correct types, indexes, constraints
+   - Run `npm run prisma:migrate:dev -- --name <migration-name>` — Prisma generates the SQL migration automatically
+   - Review the generated SQL in `prisma/migrations/<timestamp>_<name>/migration.sql`
 
-2. Write migration DOWN:
-   - Must restore previous state exactly
-   - If column removed in UP — recreate with correct type + default in DOWN
-   - If data transformed — include reverse transformation
+2. Edit generated SQL if needed (manual adjustments):
+   - Add `CREATE INDEX CONCURRENTLY` for large tables (remove from Prisma's default `CREATE INDEX`)
+   - Add `EXPLAIN ANALYZE` comments for complex changes
+   - Add data backfill or transformation statements
 
-3. Update TypeScript entities:
-   - Entity types must match new schema
-   - Update DTOs if needed
-   - Update repository methods if query patterns change
+3. Reversibility (no automatic DOWN migration):
+   - Prisma does **not** generate DOWN migrations
+   - For reversibility: create a **new** migration that undoes the change (e.g., drop the added column, restore the renamed column)
+   - Optionally keep a manual `rollback.sql` alongside the migration for emergency use
+   - `npm run prisma:migrate reset` drops and recreates the entire database — use only in dev
 
-4. Update seed/fixture data if affected
+4. Update application code:
+   - Run `npm run prisma:generate` to regenerate the Prisma Client types (happens automatically with `migrate dev`)
+   - Update DTOs if field names or types changed
+   - Update service methods if query patterns change
+
+5. Update seed/fixture data if affected
 
 **🚦 APPROVAL GATE:**
 ```
-✅ Migration file: <path>
-✅ UP migration: <what it does>
-✅ DOWN migration: <what it reverses>
-✅ Entities updated: <list of files>
+✅ Schema updated: prisma/schema.prisma
+✅ Migration file: prisma/migrations/<timestamp>_<name>/migration.sql
+✅ Migration: <what it does>
+✅ Reversibility: <new migration planned / manual rollback.sql / not needed>
+✅ Prisma Client regenerated: yes
 ✅ Seed data updated: yes / not affected
 → Proceed to TEST?
 ```
@@ -105,35 +112,42 @@
 
 **Always activate:** `postgresql` + `verification-before-completion`
 
-**This is the critical phase. Run the full UP → DOWN → UP cycle.**
+**This is the critical phase. Verify the migration applies cleanly and the app works.**
+
+> **Note:** Prisma has no single-step rollback. The test cycle is: apply → verify → reset → re-apply.
 
 **Steps:**
 
-1. Run migration UP:
+1. Apply migration:
 ```
-$ npm run migration:run
-Migration <name> has been executed successfully
+$ npm run prisma:migrate:dev -- --name <migration-name>
+Migration <name> applied successfully
 ```
 
-2. Verify UP worked:
-   - Check schema matches expected state
+2. Verify migration worked:
+   - Check schema matches expected state (`npx prisma db pull` to compare, or use `npm run prisma:studio`)
    - Run `EXPLAIN ANALYZE` on affected queries
    - Verify seed data is correct
    - Run all application tests
 
-3. Run migration DOWN (rollback):
+3. Test rollback (reset + re-apply all previous migrations):
 ```
-$ npm run migration:revert
-Migration <name> has been reverted
+$ npm run prisma:migrate reset
+# This drops the database and re-applies all migrations from scratch
 ```
+   - If you need to test without the new migration: move/rename the latest migration folder, then reset
+   - Alternative: write and apply a manual reversal migration
 
-4. Verify DOWN worked:
+4. Verify rollback worked:
    - Schema matches state BEFORE migration
    - All tests still pass
    - Data integrity preserved
 
-5. Run migration UP again:
-   - Proves migration is idempotent and reliable
+5. Re-apply the migration:
+```
+$ npm run prisma:migrate:dev
+```
+   - Proves migration applies cleanly from a fresh state
 
 6. Run full test suite on final state — show real output:
 ```
@@ -143,13 +157,13 @@ Tests: XX passed, 0 failed
 
 **🚦 APPROVAL GATE:**
 ```
-✅ UP executed: success
-✅ Schema after UP: correct
-✅ Tests after UP: XX passed, 0 failed
-✅ DOWN executed: success (rollback works)
-✅ Schema after DOWN: matches original
-✅ Tests after DOWN: XX passed, 0 failed
-✅ Second UP: success (idempotent)
+✅ Migration applied: success
+✅ Schema after migration: correct
+✅ Tests after migration: XX passed, 0 failed
+✅ Reset executed: success (clean re-apply of all migrations)
+✅ Schema after reset: matches expected state
+✅ Tests after reset: XX passed, 0 failed
+✅ Re-apply: success (migration applies cleanly)
 ✅ Final tests: XX passed, 0 failed
 → Proceed to CODE REVIEW?
 ```
@@ -169,18 +183,20 @@ Tests: XX passed, 0 failed
 
 ### Change: <description>
 ### Files
-- <migration file> — UP + DOWN
-- <entity files> — type updates
+- prisma/schema.prisma — schema changes
+- prisma/migrations/<timestamp>_<name>/migration.sql — generated SQL
+- <service/DTO files> — type/query updates
 - <seed files> — if affected
 
 ### Safety Checklist
-- [ ] DOWN migration tested and works
+- [ ] Migration applies cleanly from fresh state (reset + re-apply)
+- [ ] Reversibility plan documented (new migration or manual rollback SQL)
 - [ ] No data loss (or acceptable loss documented)
 - [ ] Zero-downtime compatible
 - [ ] Indexes on foreign keys
 - [ ] Correct column types and defaults
 - [ ] EXPLAIN ANALYZE shows acceptable performance
-- [ ] Entity types match schema
+- [ ] Prisma schema matches generated migration SQL
 
 ### Risk Areas
 - <any concerns>
@@ -211,6 +227,6 @@ Same options: merge / PR / stop.
 ✅ Method: <merge|PR|stopped>
 ✅ Branch: db/<n>
 ✅ Change: <1-sentence>
-✅ Reversible: confirmed (UP + DOWN tested)
+✅ Reversible: confirmed (reset + re-apply tested)
 → Done. Anything to adjust?
 ```
