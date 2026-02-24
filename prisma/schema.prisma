@@ -65,7 +65,7 @@ model IncomeSource {
 model IncomeEntry {
   id        String   @id @default(uuid())
   sourceId  String   @map("source_id")
-  amount    Int
+  amount    Int      /// Amount in kopiykas (1/100 UAH)
   month     String
   note      String   @default("")
   createdAt DateTime @default(now()) @map("created_at")
@@ -75,6 +75,5 @@ model IncomeEntry {
 
   @@unique([sourceId, month])
   @@index([month])
-  @@index([sourceId, month])
   @@map("income_entries")
 }

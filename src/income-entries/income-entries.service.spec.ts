@@ -108,6 +108,18 @@ describe('IncomeEntriesService', () => {
       expect(result.amount).toBe(200000);
     });
 
+    it('should throw ConflictException on duplicate source+month', async () => {
+      mockPrisma.incomeEntry.findUnique.mockResolvedValue({
+        id: 'e-1',
+        source: { householdId: 'h1' },
+      });
+      mockPrisma.incomeEntry.update.mockRejectedValue({ code: 'P2002' });
+
+      await expect(
+        service.update('h1', 'e-1', { month: '2026-02' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
     it('should throw NotFoundException when entry not found', async () => {
       mockPrisma.incomeEntry.findUnique.mockResolvedValue(null);
 

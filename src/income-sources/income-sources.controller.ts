@@ -8,7 +8,6 @@ import {
   Body,
   HttpCode,
   HttpStatus,
-  ParseUUIDPipe,
 } from '@nestjs/common';
 import { IncomeSourcesService } from './income-sources.service';
 import { CreateIncomeSourceDto } from './dto/create-income-source.dto';
@@ -34,7 +33,7 @@ export class IncomeSourcesController {
 
   @Patch(':id')
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id') id: string,
     @Body() dto: UpdateIncomeSourceDto,
   ) {
     return this.service.update(HOUSEHOLD_ID, id, dto);
@@ -42,7 +41,7 @@ export class IncomeSourcesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id') id: string) {
     await this.service.remove(HOUSEHOLD_ID, id);
   }
 }

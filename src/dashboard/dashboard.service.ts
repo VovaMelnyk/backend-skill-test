@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
+import { Prisma } from '../../generated/prisma/client';
 
 type MonthlyAggregation = {
   month: string;
@@ -26,7 +27,7 @@ export class DashboardService {
     endMonth: string,
     ownerId?: string,
   ): Promise<DashboardData> {
-    const sourceWhere: Record<string, any> = { householdId };
+    const sourceWhere: Prisma.IncomeSourceWhereInput = { householdId };
     if (ownerId) {
       sourceWhere.ownerId = ownerId;
     }

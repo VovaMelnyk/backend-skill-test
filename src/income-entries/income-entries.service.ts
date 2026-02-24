@@ -1,6 +1,7 @@
 import {
   Injectable,
   NotFoundException,
+  BadRequestException,
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
@@ -29,7 +30,7 @@ export class IncomeEntriesService {
       throw new NotFoundException(`Income source ${dto.sourceId} not found`);
     }
     if (!source.isActive) {
-      throw new NotFoundException(`Income source ${dto.sourceId} is inactive`);
+      throw new BadRequestException(`Income source ${dto.sourceId} is inactive`);
     }
 
     try {
