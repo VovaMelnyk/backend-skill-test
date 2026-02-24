@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { IncomeSourcesModule } from './income-sources/income-sources.module';
+import { IncomeEntriesModule } from './income-entries/income-entries.module';
 import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
 import { validationSchema } from './config/validation.schema';
@@ -19,6 +20,7 @@ import { validationSchema } from './config/validation.schema';
     PrismaModule,
     HealthModule,
     IncomeSourcesModule,
+    IncomeEntriesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
